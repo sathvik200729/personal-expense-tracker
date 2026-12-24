@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExpenseFlow | Personal Expense Tracker</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#182033;--muted:#788196;--primary:#6258e8;--border:#e8eaf1;--green:#16a36a;--red:#e05252}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#171b2e;color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h2{margin:0}header p{margin:5px 0 0;color:#b8bdd0;font-size:13px}
+button,.file-label{border:0;border-radius:8px;padding:11px 15px;cursor:pointer;font-weight:600;font-size:13px}
+.primary{background:var(--primary);color:white}.secondary{background:#e9e8ff;color:#5148c8}.danger{background:#ffe8e8;color:#c33}
+.container{max-width:1200px;margin:auto;padding:25px 5%}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:20px;min-width:0}
+.stat-label{color:var(--muted);font-size:13px}.stat-value{font-size:27px;font-weight:700;margin-top:10px}
+.green{color:var(--green)}.red{color:var(--red)}.section-title{font-size:18px;margin:0 0 17px}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:22px}.chart-wrap{height:240px;position:relative}
+canvas{width:100%;height:100%;display:block}.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:5px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.main-grid{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+input,select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;margin:7px 0 14px;background:white;color:var(--text);font-size:14px}
+label{font-size:13px;font-weight:600}.form-actions{display:flex;gap:8px}.form-actions button{flex:1}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}.toolbar input{flex:1;min-width:150px;margin:0}.toolbar select{width:auto;margin:0}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:570px}
+th,td{padding:13px 10px;border-bottom:1px solid var(--border);text-align:left;font-size:13px}
+th{color:var(--muted);font-weight:600}.amount{font-weight:700}.actions{display:flex;gap:6px}.actions button{padding:7px 9px}
+.tag{background:#efefff;color:#6258e8;padding:5px 8px;border-radius:20px;font-size:11px}
+.empty{text-align:center;color:var(--muted);padding:30px}.status{font-size:12px;color:var(--muted);margin-top:10px}
+.file-actions{display:flex;gap:8px;flex-wrap:wrap}footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+@media(max-width:850px){.main-grid,.charts{grid-template-columns:1fr}}
+@media(max-width:600px){.stats{grid-template-columns:1fr}header{align-items:flex-start}.stat-value{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+ <div><h2>ExpenseFlow</h2><p>Personal Expense Tracker</p></div>
+ <div class="file-actions">
+  <button class="primary" id="connectBtn">Connect CSV Database</button>
+  <button class="secondary" id="resumeBtn">Reconnect Saved File</button>
+ </div>
+</header>
+<div class="container">
+ <section class="stats">
+  <div class="card"><div class="stat-label">Total Expenses</div><div class="stat-value" id="total">₹0.00</div></div>
+  <div class="card"><div class="stat-label">This Month</div><div class="stat-value red" id="monthly">₹0.00</div></div>
+  <div class="card"><div class="stat-label">Transactions</div><div class="stat-value green" id="count">0</div></div>
+ </section>
+ <section class="charts">
+  <div class="card"><h3 class="section-title">Expenses by Category</h3><div class="chart-wrap"><canvas id="categoryChart"></canvas></div><div class="legend" id="categoryLegend"></div></div>
+  <div class="card"><h3 class="section-title">Monthly Expenses</h3><div class="chart-wrap"><canvas id="monthlyChart"></canvas></div></div>
+ </section>
+ <section class="main-grid">
+  <div class="card">
+   <h3 class="section-title" id="formTitle">Add New Expense</h3>
+   <form id="expenseForm">
+    <label>Description</label><input id="description" required maxlength="120" placeholder="Example: College fees">
+    <label>Amount (₹)</label><input id="amount" type="number" min="0.01" step="0.01" required placeholder="Enter amount">
+    <label>Date</label><input id="date" type="date" required>
+    <label>Category</label><select id="category"><option>Food</option><option>Travel</option><option>Education</option><option>Shopping</option><option>Entertainment</option><option>Bills</option><option>Health</option><option>Other</option></select>
+    <label>Payment Method</label><select id="payment"><option>Cash</option><option>UPI</option><option>Debit Card</option><option>Credit Card</option><option>Bank Transfer</option></select>
+    <div class="form-actions"><button class="primary" type="submit" id="saveBtn">Add Expense</button><button class="secondary" type="button" id="cancelBtn">Clear</button></div>
+   </form>
+   <p class="status" id="status">Connect your CSV file to begin.</p>
+   <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+   <h3 class="section-title">Database Backup</h3>
+   <div class="file-actions">
+    <label class="file-label secondary" for="upload">Upload CSV</label><input type="file" id="upload" accept=".csv,text/csv" style="display:none">
+    <button class="secondary" id="exportBtn" type="button">Download CSV</button>
+   </div>
+  </div>
+  <div class="card">
+   <h3 class="section-title">Transaction History</h3>
+   <div class="toolbar"><input id="search" placeholder="Search expenses..."><select id="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="high">Highest amount</option><option value="low">Lowest amount</option></select></div>
+   <div class="table-wrap"><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Actions</th></tr></thead><tbody id="transactions"></tbody></table></div>
+  </div>
+ </section>
+</div>
+<footer>ExpenseFlow · Your data stays in your CSV file.</footer>
+<script>
+const $=id=>document.getElementById(id);
+let expenses=[],fileHandle=null,savedHandle=null,editingId=null;
+const DB_NAME="ExpenseFlowDatabase",STORE_NAME="fileHandles";
+const colors=["#6258e8","#16a36a","#f5a623","#e05252","#269bd1","#a45bd6","#e17caa","#8792a2"];
+function localDate(){const d=new Date();return[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
+$("date").value=localDate();
+function makeId(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function money(v){return"₹"+Number(v||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function parseCSV(t){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<t.length;i++){const c=t[i];if(quoted){if(c==='"'){if(t[i+1]==='"'){field+='"';i++}else quoted=false}else field+=c}
+ else if(c==='"'){if(field.length)throw Error("Invalid CSV quote.");quoted=true}
+ else if(c===","){row.push(field);field=""}
+ else if(c==="\n"||c==="\r"){row.push(field);if(row.some(v=>v!==""))rows.push(row);row=[];field="";if(c==="\r"&&t[i+1]==="\n")i++}
+ else field+=c}
+ if(quoted)throw Error("CSV contains an unclosed quote.");row.push(field);if(row.some(v=>v!==""))rows.push(row);if(!rows.length)return[];
+ const headers=rows[0].map(x=>x.trim().toLowerCase()),required=["id","date","description","category","payment","amount"];
+ if(!required.every(h=>headers.includes(h)))throw Error("CSV headers are incorrect.");
+ return rows.slice(1).map(r=>{const o={};headers.forEach((h,i)=>o[h]=r[i]??"");const amount=Number(o.amount);if(!Number.isFinite(amount)||amount<0)throw Error("Invalid amount in CSV.");return{id:o.id||makeId(),date:o.date,description:o.description,category:o.category,payment:o.payment,amount}})
+}
+function csvEscape(v){const s=String(v??"");return/[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function makeCSV(){const h=["id","date","description","category","payment","amount"];return[h.join(","),...expenses.map(e=>h.map(k=>csvEscape(e[k])).join(","))].join("\r\n")+"\r\n"}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE_NAME);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function storeHandle(h){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,"readwrite");tx.objectStore(STORE_NAME).put(h,"database");tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>reject(tx.error)})}
+async function getSavedHandle(){const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,"readonly"),r=tx.objectStore(STORE_NAME).get("database");r.onsuccess=()=>{const v=r.result||null;db.close();resolve(v)};r.onerror=()=>reject(r.error)})}
+async function readDatabase(){const f=await fileHandle.getFile();expenses=parseCSV(await f.text());$("status").textContent="Database connected successfully.";render()}
+async function saveDatabase(){if(!fileHandle)return;const w=await fileHandle.createWritable();await w.write(makeCSV());await w.close();$("status").textContent="Saved successfully to data.csv."}
+async function connectDatabase(){
+ try{if(!window.showOpenFilePicker){$("status").textContent="Direct file access unavailable. Upload your CSV instead.";return}
+ const [h]=await showOpenFilePicker({multiple:false,types:[{description:"CSV Database",accept:{"text/csv":[".csv"]}}]});
+ const p=await h.requestPermission({mode:"readwrite"});if(p!=="granted")throw Error("Read/write permission was not granted.");
+ fileHandle=h;await storeHandle(h);await readDatabase()
+ }catch(e){if(e.name!=="AbortError")$("status").textContent=e.message}
+}
+async function reconnectSaved(){
+ try{const h=await getSavedHandle();if(!h){$("status").textContent="No saved CSV file. Connect a CSV first.";return}
+ const p=await h.requestPermission({mode:"readwrite"});if(p!=="granted"){$("status").textContent="Permission not granted.";return}
+ fileHandle=h;savedHandle=h;await readDatabase()
+ }catch(e){$("status").textContent=e.message}
+}
+/* Automatic reconnection. Browser permission must already be granted. */
+async function autoReconnect(){
+ try{savedHandle=await getSavedHandle();if(!savedHandle)return;
+ const p=await savedHandle.queryPermission({mode:"readwrite"});
+ if(p==="granted"){fileHandle=savedHandle;await readDatabase()}
+ else $("status").textContent="Saved CSV found. Click Reconnect Saved File if permission is requested."
+ }catch(e){$("status").textContent="Connect your CSV file to begin."}
+}
+$("expenseForm").addEventListener("submit",async ev=>{
+ ev.preventDefault();const description=$("description").value.trim(),amount=Number($("amount").value);
+ if(!description||!Number.isFinite(amount)||amount<=0){alert("Enter a valid description and amount.");return}
+ const e={id:editingId||makeId(),date:$("date").value,description,category:$("category").value,payment:$("payment").value,amount};
+ const previous=expenses.slice();if(editingId)expenses=expenses.map(x=>x.id===editingId?e:x);else expenses.push(e);
+ try{if(fileHandle)await saveDatabase();render();clearForm()}catch(err){expenses=previous;render();alert("Could not save CSV: "+err.message)}
+});
+function editExpense(id){const e=expenses.find(x=>x.id===id);if(!e)return;editingId=id;$("description").value=e.description;$("amount").value=e.amount;$("date").value=e.date;$("category").value=e.category;$("payment").value=e.payment;$("formTitle").textContent="Edit Expense";$("saveBtn").textContent="Update Expense";window.scrollTo({top:0,behavior:"smooth"})}
+async function deleteExpense(id){if(!confirm("Delete this expense?"))return;const old=expenses;expenses=expenses.filter(e=>e.id!==id);try{if(fileHandle)await saveDatabase();render()}catch(err){expenses=old;render();alert("Could not save deletion: "+err.message)}}
+function clearForm(){$("expenseForm").reset();$("date").value=localDate();editingId=null;$("formTitle").textContent="Add New Expense";$("saveBtn").textContent="Add Expense"}
+$("cancelBtn").addEventListener("click",clearForm);
+function render(){
+ const total=expenses.reduce((s,e)=>s+e.amount,0),month=localDate().slice(0,7);
+ $("total").textContent=money(total);$("monthly").textContent=money(expenses.filter(e=>e.date.startsWith(month)).reduce((s,e)=>s+e.amount,0));$("count").textContent=expenses.length;
+ const q=$("search").value.toLowerCase(),sort=$("sort").value;
+ let list=expenses.filter(e=>[e.description,e.category,e.payment,e.date].some(v=>String(v).toLowerCase().includes(q)));
+ if(sort==="newest")list.sort((a,b)=>b.date.localeCompare(a.date));if(sort==="oldest")list.sort((a,b)=>a.date.localeCompare(b.date));if(sort==="high")list.sort((a,b)=>b.amount-a.amount);if(sort==="low")list.sort((a,b)=>a.amount-b.amount);
+ $("transactions").innerHTML=list.length?list.map(e=>`<tr><td>${escapeHTML(e.date)}</td><td>${escapeHTML(e.description)}</td><td><span class="tag">${escapeHTML(e.category)}</span></td><td class="amount">${money(e.amount)}</td><td><div class="actions"><button class="secondary" data-edit="${escapeHTML(e.id)}">Edit</button><button class="danger" data-delete="${escapeHTML(e.id)}">Delete</button></div></td></tr>`).join(""):'<tr><td colspan="5" class="empty">No expenses found.</td></tr>';
+ drawCharts()
+}
+$("transactions").addEventListener("click",ev=>{const a=ev.target.closest("[data-edit]"),d=ev.target.closest("[data-delete]");if(a)editExpense(a.dataset.edit);if(d)deleteExpense(d.dataset.delete)});
+$("search").addEventListener("input",render);$("sort").addEventListener("change",render);
+function drawCategoryChart(){
+ const c=$("categoryChart"),x=c.getContext("2d"),r=c.getBoundingClientRect(),w=Math.max(250,r.width),h=Math.max(180,r.height),d=window.devicePixelRatio||1;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);
+ const totals={};expenses.forEach(e=>totals[e.category]=(totals[e.category]||0)+e.amount);const entries=Object.entries(totals).filter(([,v])=>v>0),sum=entries.reduce((s,e)=>s+e[1],0);x.clearRect(0,0,w,h);const cx=w/2,cy=h/2,rad=Math.min(w,h)*.34;
+ if(!sum){x.fillStyle="#9aa1b2";x.font="14px Arial";x.textAlign="center";x.fillText("No expense data",cx,cy);$("categoryLegend").innerHTML="";return}
+ let start=-Math.PI/2;entries.forEach(([n,v],i)=>{const a=v/sum*Math.PI*2;x.beginPath();x.arc(cx,cy,rad,start,start+a);x.strokeStyle=colors[i%colors.length];x.lineWidth=25;x.stroke();start+=a});
+ x.fillStyle="#182033";x.font="bold 17px Arial";x.textAlign="center";x.fillText(money(sum),cx,cy+5);
+ $("categoryLegend").innerHTML=entries.map(([n,v],i)=>`<span><i class="dot" style="background:${colors[i%colors.length]}"></i>${escapeHTML(n)} (${Math.round(v/sum*100)}%)</span>`).join("")
+}
+function drawMonthlyChart(){
+ const c=$("monthlyChart"),x=c.getContext("2d"),r=c.getBoundingClientRect(),w=Math.max(250,r.width),h=Math.max(180,r.height),d=window.devicePixelRatio||1;c.width=w*d;c.height=h*d;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);
+ const ms=[];for(let i=5;i>=0;i--){const dt=new Date();dt.setDate(1);dt.setMonth(dt.getMonth()-i);ms.push({key:dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"),label:dt.toLocaleDateString("en-IN",{month:"short"}),total:0})}
+ expenses.forEach(e=>{const m=ms.find(v=>v.key===e.date.slice(0,7));if(m)m.total+=e.amount});
+ const max=Math.max(...ms.map(m=>m.total),1),left=12,right=w-10,top=20,bottom=h-30,ch=bottom-top,gap=12,bw=(right-left-gap*5)/6;x.font="11px Arial";x.textAlign="center";
+ ms.forEach((m,i)=>{const bh=m.total/max*(ch-20),xx=left+i*(bw+gap),yy=bottom-bh;x.fillStyle="#6258e8";x.fillRect(xx,yy,bw,bh);x.fillStyle="#788196";x.fillText(m.label,xx+bw/2,h-9);if(m.total>0){x.fillStyle="#182033";x.font="10px Arial";x.fillText(m.total>=1000?(m.total/1000).toFixed(1)+"k":Math.round(m.total),xx+bw/2,Math.max(12,yy-6));x.font="11px Arial"}})
+}
+function drawCharts(){drawCategoryChart();drawMonthlyChart()}
+window.addEventListener("resize",drawCharts);
+$("upload").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{expenses=parseCSV(await f.text());fileHandle=null;$("status").textContent="CSV loaded in browser. Download CSV to save changes.";render()}catch(e){alert("CSV error: "+e.message)}ev.target.value=""});
+$("exportBtn").addEventListener("click",()=>{const blob=new Blob([makeCSV()],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="data.csv";a.click();URL.revokeObjectURL(url)});
+$("connectBtn").addEventListener("click",connectDatabase);$("resumeBtn").addEventListener("click",reconnectSaved);
+/* Retry automatic reconnection on page load and when returning to this tab. */
+render();autoReconnect();
+window.addEventListener("focus",()=>{if(!fileHandle)autoReconnect()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!fileHandle)autoReconnect()});
+</script>
+</body>
+</html>
